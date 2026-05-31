@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Portfolio Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-elev: #161b22;
+    --bg-elev2: #1c2230;
+    --border: #2a3038;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --accent: #4f8cff;
+    --accent-hover: #3a7aff;
+    --green: #3fb950;
+    --red: #f85149;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 60px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; padding: 20px 16px; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 24px;
+  }
+  header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Buttons */
+  button {
+    font: inherit; cursor: pointer; border: none; border-radius: 10px;
+    padding: 10px 16px; font-weight: 600; font-size: 0.9rem;
+    transition: background .15s, transform .05s, border-color .15s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-ghost { background: var(--bg-elev); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid transparent; padding: 6px 10px; }
+  .btn-danger:hover { background: rgba(248,81,73,0.12); }
+  .btn-icon { background: transparent; color: var(--text-dim); padding: 6px 10px; border: 1px solid transparent; }
+  .btn-icon:hover { background: var(--bg-elev2); color: var(--text); }
+  .btn-sm { padding: 6px 12px; font-size: 0.82rem; }
+
+  /* Summary cards */
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px; margin-bottom: 24px;
+  }
+  .card {
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .stat-label { color: var(--text-dim); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  .stat-value { font-size: 1.9rem; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+  .stat-value.big { font-size: 2.2rem; }
+  .stat-sub { font-size: 0.85rem; color: var(--text-dim); margin-top: 4px; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+
+  /* Charts layout */
+  .charts-grid {
+    display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; margin-bottom: 24px;
+  }
+  @media (max-width: 820px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .chart-card h2 { font-size: 1rem; margin-bottom: 16px; font-weight: 600; }
+  .chart-wrap { position: relative; height: 280px; }
+  .chart-empty { color: var(--text-dim); text-align: center; padding: 60px 20px; font-size: 0.9rem; }
+
+  /* Breakdown */
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+  .section-head h2 { font-size: 1.2rem; font-weight: 700; }
+  .cat-group { margin-bottom: 18px; }
+  .cat-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; background: var(--bg-elev2); border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0; gap: 10px;
+  }
+  .cat-header .cat-name { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .cat-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .cat-header .cat-totals { text-align: right; }
+  .cat-header .cat-total { font-weight: 700; }
+  .cat-header .cat-pct { font-size: 0.8rem; color: var(--text-dim); }
+  .asset-list { border: 1px solid var(--border); border-top: none; border-radius: 0 0 10px 10px; overflow: hidden; }
+  .asset-row {
+    display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+    padding: 14px 16px; border-top: 1px solid var(--border); background: var(--bg-elev);
+  }
+  .asset-row:first-child { border-top: none; }
+  .asset-main { min-width: 0; }
+  .asset-name { font-weight: 600; }
+  .asset-meta { font-size: 0.8rem; color: var(--text-dim); margin-top: 2px; word-break: break-word; }
+  .asset-value-col { text-align: right; }
+  .asset-value { font-weight: 700; font-size: 1.05rem; }
+  .asset-gl { font-size: 0.8rem; margin-top: 2px; }
+  .asset-actions { display: flex; gap: 4px; }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+  .empty-state p { margin-top: 8px; }
+  .net-worth-card { border-color: var(--accent); }
+  .cat-group.liab-group .cat-header { background: rgba(248,81,73,0.08); border-color: rgba(248,81,73,0.35); }
+  .cat-group.liab-group .asset-list { border-color: rgba(248,81,73,0.35); }
+  .cat-group.liab-group .asset-value { color: var(--red); }
+  .equity-line { font-size: 0.8rem; color: var(--text-dim); margin-top: 2px; }
+  .section-divider { display: flex; align-items: center; gap: 12px; margin: 28px 0 16px; }
+  .section-divider h2 { font-size: 1.2rem; font-weight: 700; }
+  .section-divider .line { flex: 1; height: 1px; background: var(--border); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: none; align-items: flex-start; justify-content: center;
+    padding: 40px 16px; z-index: 100; overflow-y: auto;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+    width: 100%; max-width: 480px; box-shadow: var(--shadow); padding: 24px;
+  }
+  .modal h2 { font-size: 1.2rem; margin-bottom: 20px; }
+  .form-row { margin-bottom: 16px; }
+  .form-row.hidden { display: none; }
+  label { display: block; font-size: 0.82rem; color: var(--text-dim); font-weight: 600; margin-bottom: 6px; }
+  input, select, textarea {
+    width: 100%; font: inherit; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 60px; }
+  .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .shares-fields { border: 1px dashed var(--border); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .shares-fields .hint { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 12px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+  .cat-add-inline { display: flex; gap: 8px; margin-top: 8px; }
+  .cat-add-inline input { flex: 1; }
+  .computed-note { font-size: 0.8rem; color: var(--text-dim); margin-top: 6px; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: var(--bg-elev2); border: 1px solid var(--border); color: var(--text);
+    padding: 12px 20px; border-radius: 10px; box-shadow: var(--shadow);
+    opacity: 0; transition: opacity .25s, transform .25s; z-index: 200; font-size: 0.9rem;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (max-width: 540px) {
+    .asset-row { grid-template-columns: 1fr auto; }
+    .asset-actions { grid-column: 1 / -1; just-content: flex-end; justify-self: end; }
+    .stat-value.big { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Asset <span>Portfolio</span></h1>
+    <div class="header-actions">
+      <button class="btn-ghost btn-sm" id="snapshotBtn" title="Save today's total to history">Record snapshot</button>
+      <button class="btn-ghost btn-sm" id="exportBtn">Export JSON</button>
+      <button class="btn-ghost btn-sm" id="importBtn">Import JSON</button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none" />
+      <button class="btn-ghost btn-sm" id="addLiabBtn">+ Add liability</button>
+      <button class="btn-primary btn-sm" id="addBtn">+ Add asset</button>
+    </div>
+  </header>
+
+  <!-- Summary -->
+  <div class="summary-grid">
+    <div class="card net-worth-card">
+      <div class="stat-label">Net Worth</div>
+      <div class="stat-value big" id="netWorth">$0</div>
+      <div class="stat-sub" id="netWorthSub">assets minus liabilities</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Total Assets</div>
+      <div class="stat-value pos" id="totalAssets">$0</div>
+      <div class="stat-sub" id="assetCount">0 assets</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Total Liabilities</div>
+      <div class="stat-value neg" id="totalLiabilities">$0</div>
+      <div class="stat-sub" id="liabCount">0 liabilities</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Tracked Gain / Loss</div>
+      <div class="stat-value" id="totalGL">$0</div>
+      <div class="stat-sub" id="totalGLSub">on shares/ETFs with cost basis</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Change Since First Snapshot</div>
+      <div class="stat-value" id="changeSnap">—</div>
+      <div class="stat-sub" id="changeSnapSub">record a snapshot to begin</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h2>Asset Allocation by Category</h2>
+      <div class="chart-wrap">
+        <canvas id="donutChart"></canvas>
+        <div class="chart-empty" id="donutEmpty" style="display:none">No assets yet.</div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h2>Net Worth, Assets &amp; Liabilities Over Time</h2>
+      <div class="chart-wrap">
+        <canvas id="lineChart"></canvas>
+        <div class="chart-empty" id="lineEmpty" style="display:none">No snapshots yet. Click “Record snapshot”.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Breakdown -->
+  <div class="section-head">
+    <h2>Breakdown</h2>
+  </div>
+  <div id="breakdown"></div>
+</div>
+
+<!-- Asset modal -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <h2 id="modalTitle">Add asset</h2>
+    <form id="assetForm">
+      <input type="hidden" id="assetId" />
+      <div class="form-row">
+        <label for="f-name">Name</label>
+        <input type="text" id="f-name" required placeholder="e.g. Vanguard VAS" />
+      </div>
+      <div class="form-row">
+        <label for="f-category">Category</label>
+        <select id="f-category"></select>
+        <div class="cat-add-inline">
+          <input type="text" id="f-newcat" placeholder="Add a custom category…" />
+          <button type="button" class="btn-ghost btn-sm" id="addCatBtn">Add</button>
+        </div>
+      </div>
+
+      <!-- Shares-specific -->
+      <div class="shares-fields" id="sharesFields" style="display:none">
+        <div class="hint">Optional — fill these to track gain/loss for shares &amp; ETFs.</div>
+        <div class="form-grid-2">
+          <div class="form-row" style="margin-bottom:12px">
+            <label for="f-ticker">Ticker</label>
+            <input type="text" id="f-ticker" placeholder="VAS" />
+          </div>
+          <div class="form-row" style="margin-bottom:12px">
+            <label for="f-units">Units held</label>
+            <input type="number" id="f-units" step="any" min="0" placeholder="0" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row" style="margin-bottom:0">
+            <label for="f-buyprice">Purchase price (per unit)</label>
+            <input type="number" id="f-buyprice" step="any" min="0" placeholder="0.00" />
+          </div>
+          <div class="form-row" style="margin-bottom:0">
+            <label for="f-curprice">Current price (per unit)</label>
+            <input type="number" id="f-curprice" step="any" min="0" placeholder="0.00" />
+          </div>
+        </div>
+        <div class="computed-note" id="computedNote"></div>
+      </div>
+
+      <!-- Generic value -->
+      <div class="form-row" id="valueRow">
+        <label for="f-value">Current value (AUD)</label>
+        <input type="number" id="f-value" step="any" min="0" placeholder="0.00" />
+      </div>
+
+      <div class="form-row">
+        <label for="f-notes">Notes (optional)</label>
+        <textarea id="f-notes" placeholder="Anything you want to remember…"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="cancelBtn">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Liability modal -->
+<div class="modal-backdrop" id="liabModal">
+  <div class="modal">
+    <h2 id="liabModalTitle">Add liability</h2>
+    <form id="liabForm">
+      <input type="hidden" id="l-id" />
+      <div class="form-row">
+        <label for="l-name">Name</label>
+        <input type="text" id="l-name" required placeholder="e.g. Home loan" />
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="l-type">Type</label>
+          <select id="l-type">
+            <option>Mortgage</option>
+            <option>Car Loan</option>
+            <option>Personal Loan</option>
+            <option>Credit Card</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="l-balance">Balance owing (AUD)</label>
+          <input type="number" id="l-balance" step="any" min="0" placeholder="0.00" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="l-linked">Linked asset (optional)</label>
+        <select id="l-linked"></select>
+        <div class="computed-note" id="l-equityNote"></div>
+      </div>
+      <div class="form-row">
+        <label for="l-notes">Notes (optional)</label>
+        <textarea id="l-notes" placeholder="Anything you want to remember…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="liabCancelBtn">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "portfolioTrackerData_v1";
+  var DEFAULT_CATEGORIES = ["Real Estate", "Shares/ETFs", "Cash", "Crypto", "Superannuation", "Trust holdings", "Other"];
+  var SHARES_CAT = "Shares/ETFs";
+  var LIAB_TYPES = ["Mortgage", "Car Loan", "Personal Loan", "Credit Card", "Other"];
+
+  // Fixed palette mapped to categories deterministically
+  var PALETTE = ["#4f8cff", "#3fb950", "#f0883e", "#a371f7", "#f778ba", "#56d4dd", "#e3b341", "#db61a2", "#6e7681", "#79c0ff", "#ff7b72", "#7ee787"];
+
+  var state = { assets: [], liabilities: [], categories: DEFAULT_CATEGORIES.slice(), history: [] };
+  var donutChart = null, lineChart = null;
+
+  // ---------- Persistence ----------
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        state.assets = Array.isArray(d.assets) ? d.assets : [];
+        state.liabilities = Array.isArray(d.liabilities) ? d.liabilities : [];
+        state.categories = Array.isArray(d.categories) && d.categories.length ? d.categories : DEFAULT_CATEGORIES.slice();
+        state.history = Array.isArray(d.history) ? d.history : [];
+      }
+    } catch (e) { console.error("Load failed", e); }
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (e) { toast("Could not save — storage full?"); }
+  }
+
+  // ---------- Helpers ----------
+  var fmtAUD = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 2 });
+  var fmtAUD0 = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
+  function money(n) { return fmtAUD.format(n || 0); }
+  function money0(n) { return fmtAUD0.format(n || 0); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function todayISO() { return new Date().toISOString().slice(0, 10); }
+  function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function colorFor(cat) {
+    var idx = state.categories.indexOf(cat);
+    if (idx < 0) idx = Math.abs(hashStr(cat)) % PALETTE.length;
+    return PALETTE[idx % PALETTE.length];
+  }
+  function hashStr(s) { var h = 0; for (var i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; } return h; }
+
+  // Resolve an asset's current value. Shares with units+current price compute value.
+  function assetValue(a) {
+    if (a.category === SHARES_CAT && a.units != null && a.curPrice != null && a.curPrice !== "" && a.units !== "") {
+      return num(a.units) * num(a.curPrice);
+    }
+    return num(a.value);
+  }
+  // Gain/loss for a share asset, or null if not computable.
+  function assetGL(a) {
+    if (a.category === SHARES_CAT && a.units && a.buyPrice != null && a.buyPrice !== "" && a.curPrice != null && a.curPrice !== "") {
+      var cost = num(a.units) * num(a.buyPrice);
+      var cur = num(a.units) * num(a.curPrice);
+      return { abs: cur - cost, pct: cost ? (cur - cost) / cost * 100 : 0, cost: cost };
+    }
+    return null;
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    renderSummary();
+    renderDonut();
+    renderLine();
+    renderBreakdown();
+  }
+
+  function totalAssets() {
+    return state.assets.reduce(function (s, a) { return s + assetValue(a); }, 0);
+  }
+  function totalLiabilities() {
+    return state.liabilities.reduce(function (s, l) { return s + num(l.balance); }, 0);
+  }
+  function totalNetWorth() {
+    return totalAssets() - totalLiabilities();
+  }
+  // Sum of liability balances linked to a given asset id.
+  function linkedDebt(assetId) {
+    return state.liabilities.reduce(function (s, l) {
+      return s + (l.linkedAssetId === assetId ? num(l.balance) : 0);
+    }, 0);
+  }
+
+  function renderSummary() {
+    var assets = totalAssets();
+    var liabs = totalLiabilities();
+    var total = assets - liabs;
+    var nwEl = document.getElementById("netWorth");
+    nwEl.textContent = money0(total);
+    nwEl.className = "stat-value big" + (total < 0 ? " neg" : "");
+
+    document.getElementById("totalAssets").textContent = money0(assets);
+    document.getElementById("totalLiabilities").textContent = liabs > 0 ? "−" + money0(liabs) : money0(0);
+    document.getElementById("assetCount").textContent =
+      state.assets.length + (state.assets.length === 1 ? " asset" : " assets");
+    document.getElementById("liabCount").textContent =
+      state.liabilities.length + (state.liabilities.length === 1 ? " liability" : " liabilities");
+
+    // Total tracked G/L
+    var glTotal = 0, glCost = 0, anyGL = false;
+    state.assets.forEach(function (a) {
+      var gl = assetGL(a);
+      if (gl) { glTotal += gl.abs; glCost += gl.cost; anyGL = true; }
+    });
+    var glEl = document.getElementById("totalGL");
+    var glSub = document.getElementById("totalGLSub");
+    if (anyGL) {
+      var pct = glCost ? glTotal / glCost * 100 : 0;
+      glEl.textContent = (glTotal >= 0 ? "+" : "") + money(glTotal);
+      glEl.className = "stat-value " + (glTotal >= 0 ? "pos" : "neg");
+      glSub.textContent = (glTotal >= 0 ? "+" : "") + pct.toFixed(2) + "% on cost basis";
+    } else {
+      glEl.textContent = "—";
+      glEl.className = "stat-value";
+      glSub.textContent = "on shares/ETFs with cost basis";
+    }
+
+    // Change since first snapshot
+    var chEl = document.getElementById("changeSnap");
+    var chSub = document.getElementById("changeSnapSub");
+    if (state.history.length) {
+      var first = state.history[0];
+      var diff = total - first.total;
+      var pct2 = first.total ? diff / first.total * 100 : 0;
+      chEl.textContent = (diff >= 0 ? "+" : "") + money(diff);
+      chEl.className = "stat-value " + (diff >= 0 ? "pos" : "neg");
+      chSub.textContent = "since " + first.date + " (" + (diff >= 0 ? "+" : "") + pct2.toFixed(1) + "%)";
+    } else {
+      chEl.textContent = "—";
+      chEl.className = "stat-value";
+      chSub.textContent = "record a snapshot to begin";
+    }
+  }
+
+  function categoryTotals() {
+    var map = {};
+    state.assets.forEach(function (a) {
+      map[a.category] = (map[a.category] || 0) + assetValue(a);
+    });
+    return map;
+  }
+
+  function renderDonut() {
+    var totals = categoryTotals();
+    var labels = Object.keys(totals).filter(function (k) { return totals[k] > 0; });
+    var canvas = document.getElementById("donutChart");
+    var empty = document.getElementById("donutEmpty");
+    if (!labels.length) {
+      if (donutChart) { donutChart.destroy(); donutChart = null; }
+      canvas.style.display = "none"; empty.style.display = "block"; return;
+    }
+    canvas.style.display = "block"; empty.style.display = "none";
+    var data = labels.map(function (l) { return totals[l]; });
+    var colors = labels.map(colorFor);
+    var grandTotal = data.reduce(function (s, v) { return s + v; }, 0);
+
+    if (donutChart) donutChart.destroy();
+    donutChart = new Chart(canvas, {
+      type: "doughnut",
+      data: { labels: labels, datasets: [{ data: data, backgroundColor: colors, borderColor: "#161b22", borderWidth: 2 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: "62%",
+        plugins: {
+          legend: { position: "right", labels: { color: "#e6edf3", boxWidth: 12, padding: 10, font: { size: 12 } } },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                var v = ctx.parsed; var p = grandTotal ? (v / grandTotal * 100).toFixed(1) : 0;
+                return " " + ctx.label + ": " + money0(v) + " (" + p + "%)";
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderLine() {
+    var canvas = document.getElementById("lineChart");
+    var empty = document.getElementById("lineEmpty");
+    if (!state.history.length) {
+      if (lineChart) { lineChart.destroy(); lineChart = null; }
+      canvas.style.display = "none"; empty.style.display = "block"; return;
+    }
+    canvas.style.display = "block"; empty.style.display = "none";
+    var labels = state.history.map(function (h) { return h.date; });
+    var nw = state.history.map(function (h) { return h.total; });
+    var as = state.history.map(function (h) { return h.assets != null ? h.assets : null; });
+    var li = state.history.map(function (h) { return h.liabilities != null ? h.liabilities : null; });
+
+    if (lineChart) lineChart.destroy();
+    lineChart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: "Net worth", data: nw,
+            borderColor: "#4f8cff", backgroundColor: "rgba(79,140,255,0.12)",
+            fill: true, tension: 0.25, pointRadius: 3, pointBackgroundColor: "#4f8cff", borderWidth: 2
+          },
+          {
+            label: "Total assets", data: as,
+            borderColor: "#3fb950", backgroundColor: "transparent",
+            fill: false, tension: 0.25, pointRadius: 2, pointBackgroundColor: "#3fb950", borderWidth: 2, borderDash: [5, 4], spanGaps: true
+          },
+          {
+            label: "Total liabilities", data: li,
+            borderColor: "#f85149", backgroundColor: "transparent",
+            fill: false, tension: 0.25, pointRadius: 2, pointBackgroundColor: "#f85149", borderWidth: 2, borderDash: [5, 4], spanGaps: true
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: true, labels: { color: "#e6edf3", boxWidth: 12, padding: 12, font: { size: 12 } } },
+          tooltip: { callbacks: { label: function (ctx) { return " " + ctx.dataset.label + ": " + (ctx.parsed.y == null ? "—" : money(ctx.parsed.y)); } } }
+        },
+        scales: {
+          x: { ticks: { color: "#8b949e", maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { color: "#21262d" } },
+          y: { ticks: { color: "#8b949e", callback: function (v) { return money0(v); } }, grid: { color: "#21262d" } }
+        }
+      }
+    });
+  }
+
+  function renderBreakdown() {
+    var wrap = document.getElementById("breakdown");
+    if (!state.assets.length && !state.liabilities.length) {
+      wrap.innerHTML = '<div class="empty-state card"><strong>Nothing tracked yet</strong>' +
+        '<p>Click “+ Add asset” or “+ Add liability” to start tracking your net worth.</p></div>';
+      return;
+    }
+    var assetsTotal = totalAssets();
+    var html = "";
+
+    // ----- Assets -----
+    if (state.assets.length) {
+      var totals = categoryTotals();
+      var groups = {};
+      state.assets.forEach(function (a) {
+        (groups[a.category] = groups[a.category] || []).push(a);
+      });
+      var cats = Object.keys(groups).sort(function (a, b) { return (totals[b] || 0) - (totals[a] || 0); });
+      html += '<div class="section-divider"><h2>Assets</h2><span class="line"></span></div>';
+      cats.forEach(function (cat) {
+        var subtotal = totals[cat] || 0;
+        var pct = assetsTotal ? (subtotal / assetsTotal * 100) : 0;
+        html += '<div class="cat-group">';
+        html += '<div class="cat-header"><div class="cat-name"><span class="cat-dot" style="background:' + colorFor(cat) + '"></span>' + escapeHtml(cat) + '</div>' +
+          '<div class="cat-totals"><div class="cat-total">' + money(subtotal) + '</div><div class="cat-pct">' + pct.toFixed(1) + '% of assets</div></div></div>';
+        html += '<div class="asset-list">';
+        groups[cat].sort(function (a, b) { return assetValue(b) - assetValue(a); }).forEach(function (a) {
+          html += renderAssetRow(a);
+        });
+        html += '</div></div>';
+      });
+    }
+
+    // ----- Liabilities -----
+    if (state.liabilities.length) {
+      var liabTotal = totalLiabilities();
+      var lgroups = {};
+      state.liabilities.forEach(function (l) {
+        var t = l.type || "Other";
+        (lgroups[t] = lgroups[t] || []).push(l);
+      });
+      var ltypes = Object.keys(lgroups).sort(function (a, b) {
+        var sa = lgroups[a].reduce(function (s, x) { return s + num(x.balance); }, 0);
+        var sb = lgroups[b].reduce(function (s, x) { return s + num(x.balance); }, 0);
+        return sb - sa;
+      });
+      html += '<div class="section-divider"><h2>Liabilities</h2><span class="line"></span></div>';
+      ltypes.forEach(function (type) {
+        var subtotal = lgroups[type].reduce(function (s, x) { return s + num(x.balance); }, 0);
+        var pct = liabTotal ? (subtotal / liabTotal * 100) : 0;
+        html += '<div class="cat-group liab-group">';
+        html += '<div class="cat-header"><div class="cat-name"><span class="cat-dot" style="background:var(--red)"></span>' + escapeHtml(type) + '</div>' +
+          '<div class="cat-totals"><div class="cat-total">−' + money(subtotal) + '</div><div class="cat-pct">' + pct.toFixed(1) + '% of liabilities</div></div></div>';
+        html += '<div class="asset-list">';
+        lgroups[type].sort(function (a, b) { return num(b.balance) - num(a.balance); }).forEach(function (l) {
+          html += renderLiabRow(l);
+        });
+        html += '</div></div>';
+      });
+    }
+
+    wrap.innerHTML = html;
+
+    // wire asset buttons
+    wrap.querySelectorAll("[data-edit]").forEach(function (b) {
+      b.addEventListener("click", function () { openModal(b.getAttribute("data-edit")); });
+    });
+    wrap.querySelectorAll("[data-del]").forEach(function (b) {
+      b.addEventListener("click", function () { deleteAsset(b.getAttribute("data-del")); });
+    });
+    // wire liability buttons
+    wrap.querySelectorAll("[data-edit-liab]").forEach(function (b) {
+      b.addEventListener("click", function () { openLiabModal(b.getAttribute("data-edit-liab")); });
+    });
+    wrap.querySelectorAll("[data-del-liab]").forEach(function (b) {
+      b.addEventListener("click", function () { deleteLiability(b.getAttribute("data-del-liab")); });
+    });
+  }
+
+  function renderLiabRow(l) {
+    var meta = [];
+    if (l.linkedAssetId) {
+      var linked = state.assets.find(function (a) { return a.id === l.linkedAssetId; });
+      if (linked) meta.push("linked to " + escapeHtml(linked.name));
+    }
+    if (l.notes) meta.push(escapeHtml(l.notes));
+    return '<div class="asset-row">' +
+      '<div class="asset-main"><div class="asset-name">' + escapeHtml(l.name) + '</div>' +
+      (meta.length ? '<div class="asset-meta">' + meta.join(" · ") + '</div>' : '') + '</div>' +
+      '<div class="asset-value-col"><div class="asset-value">−' + money(num(l.balance)) + '</div></div>' +
+      '<div class="asset-actions">' +
+        '<button class="btn-icon" data-edit-liab="' + l.id + '" title="Edit">Edit</button>' +
+        '<button class="btn-danger" data-del-liab="' + l.id + '" title="Delete">Delete</button>' +
+      '</div></div>';
+  }
+
+  function renderAssetRow(a) {
+    var val = assetValue(a);
+    var meta = [];
+    if (a.category === SHARES_CAT) {
+      if (a.ticker) meta.push(escapeHtml(a.ticker.toUpperCase()));
+      if (a.units) meta.push(num(a.units) + " units");
+      if (a.curPrice) meta.push("@ " + money(num(a.curPrice)));
+    }
+    if (a.notes) meta.push(escapeHtml(a.notes));
+    var gl = assetGL(a);
+    var glHtml = "";
+    if (gl) {
+      var cls = gl.abs >= 0 ? "pos" : "neg";
+      glHtml = '<div class="asset-gl ' + cls + '">' + (gl.abs >= 0 ? "+" : "") + money(gl.abs) +
+        " (" + (gl.abs >= 0 ? "+" : "") + gl.pct.toFixed(1) + "%)</div>";
+    }
+    var debt = linkedDebt(a.id);
+    var equityHtml = "";
+    if (debt > 0) {
+      var eq = val - debt;
+      equityHtml = '<div class="equity-line">Equity: ' + money(eq) + ' (−' + money(debt) + ' loan)</div>';
+    }
+    return '<div class="asset-row">' +
+      '<div class="asset-main"><div class="asset-name">' + escapeHtml(a.name) + '</div>' +
+      (meta.length ? '<div class="asset-meta">' + meta.join(" · ") + '</div>' : '') + equityHtml + '</div>' +
+      '<div class="asset-value-col"><div class="asset-value">' + money(val) + '</div>' + glHtml + '</div>' +
+      '<div class="asset-actions">' +
+        '<button class="btn-icon" data-edit="' + a.id + '" title="Edit">Edit</button>' +
+        '<button class="btn-danger" data-del="' + a.id + '" title="Delete">Delete</button>' +
+      '</div></div>';
+  }
+
+  // ---------- Category select ----------
+  function refreshCategorySelect(selected) {
+    var sel = document.getElementById("f-category");
+    sel.innerHTML = "";
+    state.categories.forEach(function (c) {
+      var o = document.createElement("option");
+      o.value = c; o.textContent = c;
+      if (c === selected) o.selected = true;
+      sel.appendChild(o);
+    });
+    toggleSharesFields();
+  }
+
+  function toggleSharesFields() {
+    var isShares = document.getElementById("f-category").value === SHARES_CAT;
+    document.getElementById("sharesFields").style.display = isShares ? "block" : "none";
+    // When shares with units+price, the value field becomes optional/computed
+    var valRow = document.getElementById("valueRow");
+    var valLabel = valRow.querySelector("label");
+    if (isShares) {
+      valLabel.textContent = "Current value (AUD) — optional if units & current price set";
+    } else {
+      valLabel.textContent = "Current value (AUD)";
+    }
+    updateComputedNote();
+  }
+
+  function updateComputedNote() {
+    var note = document.getElementById("computedNote");
+    var units = num(document.getElementById("f-units").value);
+    var cur = document.getElementById("f-curprice").value;
+    var buy = document.getElementById("f-buyprice").value;
+    if (units && cur !== "") {
+      var v = units * num(cur);
+      var txt = "Computed value: " + money(v);
+      if (buy !== "") {
+        var cost = units * num(buy);
+        var gl = v - cost;
+        var pct = cost ? gl / cost * 100 : 0;
+        txt += "  ·  G/L: " + (gl >= 0 ? "+" : "") + money(gl) + " (" + (gl >= 0 ? "+" : "") + pct.toFixed(1) + "%)";
+      }
+      note.textContent = txt;
+    } else {
+      note.textContent = "";
+    }
+  }
+
+  // ---------- Modal ----------
+  function openModal(id) {
+    var modal = document.getElementById("modal");
+    var form = document.getElementById("assetForm");
+    form.reset();
+    document.getElementById("f-newcat").value = "";
+
+    if (id) {
+      var a = state.assets.find(function (x) { return x.id === id; });
+      if (!a) return;
+      document.getElementById("modalTitle").textContent = "Edit asset";
+      document.getElementById("assetId").value = a.id;
+      document.getElementById("f-name").value = a.name || "";
+      refreshCategorySelect(a.category);
+      document.getElementById("f-ticker").value = a.ticker || "";
+      document.getElementById("f-units").value = a.units != null ? a.units : "";
+      document.getElementById("f-buyprice").value = a.buyPrice != null ? a.buyPrice : "";
+      document.getElementById("f-curprice").value = a.curPrice != null ? a.curPrice : "";
+      document.getElementById("f-value").value = a.value != null ? a.value : "";
+      document.getElementById("f-notes").value = a.notes || "";
+    } else {
+      document.getElementById("modalTitle").textContent = "Add asset";
+      document.getElementById("assetId").value = "";
+      refreshCategorySelect(state.categories[0]);
+    }
+    toggleSharesFields();
+    modal.classList.add("open");
+    setTimeout(function () { document.getElementById("f-name").focus(); }, 50);
+  }
+  function closeModal() { document.getElementById("modal").classList.remove("open"); }
+
+  function submitForm(e) {
+    e.preventDefault();
+    var id = document.getElementById("assetId").value;
+    var name = document.getElementById("f-name").value.trim();
+    var category = document.getElementById("f-category").value;
+    if (!name) { toast("Name is required"); return; }
+
+    var asset = {
+      id: id || uid(),
+      name: name,
+      category: category,
+      notes: document.getElementById("f-notes").value.trim(),
+      value: null, ticker: null, units: null, buyPrice: null, curPrice: null
+    };
+
+    if (category === SHARES_CAT) {
+      var ticker = document.getElementById("f-ticker").value.trim();
+      var unitsV = document.getElementById("f-units").value;
+      var buyV = document.getElementById("f-buyprice").value;
+      var curV = document.getElementById("f-curprice").value;
+      asset.ticker = ticker || null;
+      asset.units = unitsV !== "" ? num(unitsV) : null;
+      asset.buyPrice = buyV !== "" ? num(buyV) : null;
+      asset.curPrice = curV !== "" ? num(curV) : null;
+      var valV = document.getElementById("f-value").value;
+      // explicit value used only when units+curPrice not both present
+      if (!(asset.units && asset.curPrice != null)) {
+        asset.value = valV !== "" ? num(valV) : 0;
+      } else {
+        asset.value = valV !== "" ? num(valV) : null;
+      }
+    } else {
+      var v = document.getElementById("f-value").value;
+      asset.value = v !== "" ? num(v) : 0;
+    }
+
+    var existing = state.assets.findIndex(function (x) { return x.id === asset.id; });
+    if (existing >= 0) state.assets[existing] = asset;
+    else state.assets.push(asset);
+
+    save();
+    render();
+    closeModal();
+    toast(existing >= 0 ? "Asset updated" : "Asset added");
+  }
+
+  function deleteAsset(id) {
+    var a = state.assets.find(function (x) { return x.id === id; });
+    if (!a) return;
+    if (!confirm("Delete “" + a.name + "”? This cannot be undone.")) return;
+    state.assets = state.assets.filter(function (x) { return x.id !== id; });
+    // unlink any liabilities that pointed at this asset
+    state.liabilities.forEach(function (l) { if (l.linkedAssetId === id) l.linkedAssetId = null; });
+    save();
+    render();
+    toast("Asset deleted");
+  }
+
+  // ---------- Liability modal ----------
+  function refreshLinkedSelect(selected) {
+    var sel = document.getElementById("l-linked");
+    sel.innerHTML = '<option value="">— none —</option>';
+    state.assets.forEach(function (a) {
+      var o = document.createElement("option");
+      o.value = a.id; o.textContent = a.name + " (" + a.category + ")";
+      if (a.id === selected) o.selected = true;
+      sel.appendChild(o);
+    });
+    updateEquityNote();
+  }
+
+  function updateEquityNote() {
+    var note = document.getElementById("l-equityNote");
+    var assetId = document.getElementById("l-linked").value;
+    var bal = num(document.getElementById("l-balance").value);
+    if (assetId) {
+      var a = state.assets.find(function (x) { return x.id === assetId; });
+      if (a) {
+        var eq = assetValue(a) - bal;
+        note.textContent = "Equity in " + a.name + ": " + money(eq) +
+          "  (" + money(assetValue(a)) + " value − " + money(bal) + " owing)";
+        return;
+      }
+    }
+    note.textContent = "";
+  }
+
+  function openLiabModal(id) {
+    var modal = document.getElementById("liabModal");
+    document.getElementById("liabForm").reset();
+    if (id) {
+      var l = state.liabilities.find(function (x) { return x.id === id; });
+      if (!l) return;
+      document.getElementById("liabModalTitle").textContent = "Edit liability";
+      document.getElementById("l-id").value = l.id;
+      document.getElementById("l-name").value = l.name || "";
+      document.getElementById("l-type").value = LIAB_TYPES.indexOf(l.type) >= 0 ? l.type : "Other";
+      document.getElementById("l-balance").value = l.balance != null ? l.balance : "";
+      document.getElementById("l-notes").value = l.notes || "";
+      refreshLinkedSelect(l.linkedAssetId || "");
+    } else {
+      document.getElementById("liabModalTitle").textContent = "Add liability";
+      document.getElementById("l-id").value = "";
+      refreshLinkedSelect("");
+    }
+    modal.classList.add("open");
+    setTimeout(function () { document.getElementById("l-name").focus(); }, 50);
+  }
+  function closeLiabModal() { document.getElementById("liabModal").classList.remove("open"); }
+
+  function submitLiabForm(e) {
+    e.preventDefault();
+    var id = document.getElementById("l-id").value;
+    var name = document.getElementById("l-name").value.trim();
+    if (!name) { toast("Name is required"); return; }
+    var liab = {
+      id: id || uid(),
+      name: name,
+      type: document.getElementById("l-type").value,
+      balance: num(document.getElementById("l-balance").value),
+      linkedAssetId: document.getElementById("l-linked").value || null,
+      notes: document.getElementById("l-notes").value.trim()
+    };
+    var existing = state.liabilities.findIndex(function (x) { return x.id === liab.id; });
+    if (existing >= 0) state.liabilities[existing] = liab;
+    else state.liabilities.push(liab);
+    save();
+    render();
+    closeLiabModal();
+    toast(existing >= 0 ? "Liability updated" : "Liability added");
+  }
+
+  function deleteLiability(id) {
+    var l = state.liabilities.find(function (x) { return x.id === id; });
+    if (!l) return;
+    if (!confirm("Delete “" + l.name + "”? This cannot be undone.")) return;
+    state.liabilities = state.liabilities.filter(function (x) { return x.id !== id; });
+    save();
+    render();
+    toast("Liability deleted");
+  }
+
+  // ---------- Snapshot ----------
+  function recordSnapshot() {
+    var assets = totalAssets();
+    var liabs = totalLiabilities();
+    var total = assets - liabs;
+    var date = todayISO();
+    var entry = { date: date, total: total, assets: assets, liabilities: liabs };
+    var last = state.history[state.history.length - 1];
+    if (last && last.date === date) {
+      state.history[state.history.length - 1] = entry; // overwrite same-day
+      toast("Snapshot for today updated");
+    } else {
+      state.history.push(entry);
+      toast("Snapshot recorded");
+    }
+    state.history.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    save();
+    render();
+  }
+
+  // ---------- Export / Import ----------
+  function exportJSON() {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "portfolio-backup-" + todayISO() + ".json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast("Exported backup");
+  }
+  function importJSON(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var d = JSON.parse(reader.result);
+        if (!d || typeof d !== "object") throw new Error("bad");
+        if (!confirm("Import will REPLACE your current data. Continue?")) return;
+        state.assets = Array.isArray(d.assets) ? d.assets : [];
+        state.liabilities = Array.isArray(d.liabilities) ? d.liabilities : [];
+        state.categories = Array.isArray(d.categories) && d.categories.length ? d.categories : DEFAULT_CATEGORIES.slice();
+        state.history = Array.isArray(d.history) ? d.history : [];
+        // ensure all asset categories exist in list
+        state.assets.forEach(function (a) {
+          if (a.category && state.categories.indexOf(a.category) < 0) state.categories.push(a.category);
+        });
+        save();
+        render();
+        toast("Data imported");
+      } catch (e) {
+        toast("Import failed — invalid JSON file");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- Toast ----------
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+  }
+
+  // ---------- Wire up ----------
+  function init() {
+    load();
+    refreshCategorySelect(state.categories[0]);
+    render();
+
+    document.getElementById("addBtn").addEventListener("click", function () { openModal(null); });
+    document.getElementById("cancelBtn").addEventListener("click", closeModal);
+    document.getElementById("assetForm").addEventListener("submit", submitForm);
+    document.getElementById("f-category").addEventListener("change", toggleSharesFields);
+
+    // Liability modal
+    document.getElementById("addLiabBtn").addEventListener("click", function () { openLiabModal(null); });
+    document.getElementById("liabCancelBtn").addEventListener("click", closeLiabModal);
+    document.getElementById("liabForm").addEventListener("submit", submitLiabForm);
+    document.getElementById("l-linked").addEventListener("change", updateEquityNote);
+    document.getElementById("l-balance").addEventListener("input", updateEquityNote);
+    document.getElementById("liabModal").addEventListener("click", function (e) {
+      if (e.target === this) closeLiabModal();
+    });
+    ["f-units", "f-buyprice", "f-curprice"].forEach(function (idv) {
+      document.getElementById(idv).addEventListener("input", updateComputedNote);
+    });
+
+    document.getElementById("addCatBtn").addEventListener("click", function () {
+      var inp = document.getElementById("f-newcat");
+      var v = inp.value.trim();
+      if (!v) return;
+      if (state.categories.indexOf(v) < 0) { state.categories.push(v); save(); }
+      refreshCategorySelect(v);
+      inp.value = "";
+    });
+    document.getElementById("f-newcat").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); document.getElementById("addCatBtn").click(); }
+    });
+
+    document.getElementById("snapshotBtn").addEventListener("click", recordSnapshot);
+    document.getElementById("exportBtn").addEventListener("click", exportJSON);
+    document.getElementById("importBtn").addEventListener("click", function () {
+      document.getElementById("importFile").click();
+    });
+    document.getElementById("importFile").addEventListener("change", function (e) {
+      if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    // close modal on backdrop click / Esc
+    document.getElementById("modal").addEventListener("click", function (e) {
+      if (e.target === this) closeModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { closeModal(); closeLiabModal(); }
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
